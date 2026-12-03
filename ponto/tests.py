@@ -1286,6 +1286,34 @@ class JornadasFeriadosTests(TestCase):
         for nome, carga in cargas.items():
             self.assertEqual(carga, timedelta(hours=int(nome.split('h')[0])))
 
+    def test_migracao_tira_so_o_sabado_de_28_de_novembro(self):
+        from importlib import import_module
+
+        from django.apps import apps
+        from django.db import connection
+
+        from .models import Jornada
+        from .services import configuracao_jornada, vincular_jornada
+
+        migracao = import_module('ponto.migrations.0016_vinculos_sem_sabado')
+        dia, sabado_anterior = date(2026, 11, 28), date(2026, 11, 21)
+        seg_sab = Jornada.objects.get(nome='44h · Seg–sáb · 08h')
+        vincular_jornada(self.pessoa.perfil, seg_sab, date(2026, 11, 2))
+        sem_sabado = User.objects.create_user('pessoa_sem_sabado')
+        vincular_jornada(sem_sabado.perfil, self.jornada, date(2026, 11, 2))
+        self.assertEqual(configuracao_jornada(self.pessoa, dia)['carga'], timedelta(hours=4))
+
+        migracao.tirar_o_sabado_do_dia(apps, connection.schema_editor())
+        migracao.tirar_o_sabado_do_dia(apps, connection.schema_editor())
+
+        self.assertEqual(configuracao_jornada(self.pessoa, dia)['carga'], timedelta())
+        self.assertFalse(configuracao_jornada(self.pessoa, dia)['util'])
+        self.assertEqual(configuracao_jornada(self.pessoa, dia)['nome'], seg_sab.nome)
+        self.assertEqual(configuracao_jornada(self.pessoa, sabado_anterior)['carga'], timedelta(hours=4))
+        self.assertEqual(configuracao_jornada(self.pessoa, date(2026, 11, 30))['carga'], timedelta(hours=8))
+        self.assertEqual(self.pessoa.perfil.jornadas.count(), 2)
+        self.assertEqual(sem_sabado.perfil.jornadas.count(), 1)
+
     def test_telas_administracao_restritas(self):
         for nome in ('jornadas', 'jornada_criar', 'feriados', 'feriado_criar'):
             self.assertEqual(self.client.get(reverse(nome)).status_code, 200)
