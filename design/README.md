@@ -159,3 +159,9 @@ jornada e folga compensatória), a tela **Lançar folga** do gestor, com os tipo
 Compensação e o efeito no saldo de horas extras, e a tela **Gestão › Folgas**, só com as
 folgas da equipe; os feriados continuam em Administração › Feriados. O quadro **Regras
 propostas** traz as regras e as decisões em aberto. Prévias em `previas/feriados-folgas/`.
+
+A página **Corrigir batida** (03/12/2026) traz o link **Corrigir** ao lado de **Pedir exclusão**
+em Ajustes de ponto, com o selo lilás **Correção pendente**; a tela **Corrigir batida**, com tipo e
+data e hora preenchidos; e **Solicitações pendentes** com o selo **Correção** e a batida antes
+(riscada) e depois. Prévias em `previas/corrigir-batida/`.
+
