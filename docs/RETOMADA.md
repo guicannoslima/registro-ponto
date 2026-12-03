@@ -332,3 +332,18 @@ Publicada em `origin/main` pelos PRs #2 a #4 e pelos commits de 25/11. Migraçã
 - **25/11:** decisão do café (conta como hora trabalhada; ver decisões pendentes), aprovação e
   rejeição só de pedidos pendentes (`8a7ad8e`), `venv` atualizado, Docker local e limpeza do
   Ruff sem mudança de comportamento.
+
+## Correção de 03/12 — sábado de 28/11 sem carga
+
+As jornadas foram criadas com horário no sábado, mas a empresa não trabalha no sábado: o que
+for feito nesse dia é hora extra. O usuário corrigiu as jornadas e revinculou as pessoas, mas o
+vínculo que valia em 28/11/2026 guardava a cópia antiga e cobrava esse sábado como falta.
+**Decisão do usuário (03/12):** corrigir só o sábado de 28/11/2026; nenhum outro dia muda.
+
+- A migração `0016_vinculos_sem_sabado` roda uma vez, no `migrate` do deploy. Para cada pessoa
+  cujo vínculo em 28/11 tinha horário no sábado, cria um vínculo com início em 28/11, com a mesma
+  jornada e os mesmos horários, sem o sábado. Os dias anteriores ficam como estavam; o cadastro
+  da pessoa passa a mostrar esse vínculo no histórico de jornadas.
+- Não tem volta automática: faça o backup antes do deploy.
+- **Próximo, combinado em 03/12:** opção **Substituir** no ajuste de ponto (hoje só há criação
+  e exclusão), num único pedido aprovado de uma vez.

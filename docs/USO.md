@@ -401,7 +401,7 @@ aviso que lista quem a usa hoje e os vínculos agendados, explica os efeitos e e
 **jornada que substitui** e marcar que a troca não pode ser desfeita. Ao confirmar, quem usa a jornada
 hoje passa para a substituta a partir de hoje, os vínculos agendados passam para ela na mesma data e
 a jornada sai da lista. Os dias anteriores continuam com os horários antigos, porque cada vínculo
-guarda uma cópia deles. Para só tirar a jornada de novos vínculos, sem excluir, desmarque **Jornada ativa**. Sem jornada, vale a regra anterior
+guarda uma cópia deles. Para só tirar a jornada de novos vínculos, sem excluir, desmarque **Jornada ativa**. Em 03/12/2026, quem tinha jornada com sábado em 28/11/2026 ganhou um vínculo a partir dessa data sem o sábado, que passou a contar só como hora extra. Sem jornada, vale a regra anterior
 (7h45min e seis batidas). O café conta como hora trabalhada: as batidas de saída e volta
 do café só registram que ele foi feito e não mudam a conta. Por isso a carga é 7h45min,
 embora o horário impresso no cartão, com o café entre 16:15 e 16:30, some 7h30 fora do café
