@@ -3,7 +3,9 @@
         <li>
             <span class="lista-batidas__nome">{{ registro.get_tipo_display }}</span>
             <span class="lista-batidas__hora">{{ registro.data_hora|time:"H:i" }}</span>
-            {% if registro.id in exclusoes_pendentes %}
+            {% if registro.id in pendentes.correcao %}
+                <span class="selo selo--correcao">Correção pendente</span>
+            {% elif registro.id in pendentes.exclusao %}
                 <span class="selo selo--atencao">Exclusão pendente</span>
             {% else %}
                 <a href="{% url 'solicitar_exclusao' registro.id %}" class="link"

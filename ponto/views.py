@@ -28,6 +28,8 @@ from .constants import (
     ABAS_DO_PAINEL,
     ACAO_REGISTRAR,
     AVISO_PONTO_MS,
+    BATIDA_COM_PEDIDO_PENDENTE,
+    BATIDA_JA_ALTERADA,
     CONFIRMACAO_PONTO_MS,
     DIAS_DE_AJUSTE,
     EMPRESA_ENDERECO,
@@ -40,7 +42,7 @@ from .constants import (
     USUARIOS_POR_PAGINA,
 )
 from .email import BackendEmail
-from .exceptions import ErroBatida, ErroFacial, ErroImportacao, JornadaEmUso, SemRosto
+from .exceptions import BatidaJaAlterada, ErroBatida, ErroFacial, ErroImportacao, JornadaEmUso, SemRosto
 from .forms import (
     AnoFeriadosForm,
     CadastroForm,
@@ -57,6 +59,7 @@ from .forms import (
     MotivoRejeicaoForm,
     RegistroManualForm,
     RelatorioForm,
+    SolicitarCorrecaoForm,
     SolicitarCriacaoForm,
     SolicitarExclusaoForm,
     TesteEmailForm,
@@ -77,7 +80,9 @@ from .relatorios import calcular_horas_dia, calcular_progresso
 from .services import (
     _gestor,
     _pessoas,
+    aprovar_correcao,
     aviso_do_dia,
+    batida_tem_pedido_pendente,
     cancelar_folga,
     configuracao_jornada,
     efeito_da_folga,
@@ -93,6 +98,7 @@ from .services import (
     linha_do_dia,
     montar_cartoes_ponto,
     obter_foto_perfil,
+    pedidos_pendentes,
     pessoas_para_cadastro_facial,
     pessoas_para_relatorio,
     quadro_banco_horas,
@@ -164,13 +170,7 @@ def painel(request):
         'titulo_do_dia': data_por_extenso(hoje),
         'linha': linha_do_dia(registros_hoje, usuario=request.user, data=hoje),
         'registros_hoje': registros_hoje,
-        'exclusoes_pendentes': set(
-            SolicitacaoAjustePonto.objects.filter(
-                funcionario=request.user,
-                tipo_acao=SolicitacaoAjustePonto.EXCLUSAO,
-                status=SolicitacaoAjustePonto.PENDENTE,
-            ).values_list('registro_id', flat=True)
-        ),
+        'pendentes': pedidos_pendentes(request.user),
         'progresso': progresso,
         'tempo_texto': formatar_timedelta(progresso['tempo_trabalhado']),
         'restante_texto': formatar_timedelta(progresso['tempo_restante']),
@@ -371,11 +371,6 @@ def solicitar_criacao(request):
         ativo = True,
         data_hora__date__gte=hoje - timedelta(days=dias),
     ).order_by('-data_hora')
-    ids_pendentes = set(SolicitacaoAjustePonto.objects.filter(
-        funcionario = request.user,
-        tipo_acao=SolicitacaoAjustePonto.EXCLUSAO,
-        status = SolicitacaoAjustePonto.PENDENTE
-    ).values_list('registro_id', flat=True))
 
     grupos = []
     for registro in pontos_recentes:
@@ -412,7 +407,7 @@ def solicitar_criacao(request):
     return render(request, 'ponto/solicitar_criacao.html', {
         'form': form,
         'grupos': grupos,
-        'ids_pendentes': ids_pendentes,
+        'pendentes': pedidos_pendentes(request.user),
         'dias': dias,
         'proximo_periodo': proximo_periodo,
     })
@@ -424,12 +419,8 @@ def solicitar_exclusao(request, registro_id):
     if registro.funcionario != request.user:
         messages.error(request, 'Somente o usuário pode solicitar o ajuste de ponto.')
         return redirect ('painel')
-    if SolicitacaoAjustePonto.objects.filter(
-        registro = registro,
-        tipo_acao = SolicitacaoAjustePonto.EXCLUSAO,
-        status = SolicitacaoAjustePonto.PENDENTE,
-    ).exists():
-        messages.error(request, "Já existe uma solicitação de exclusão pendente para este ponto.")
+    if batida_tem_pedido_pendente(registro):
+        messages.error(request, BATIDA_COM_PEDIDO_PENDENTE)
         return redirect ('solicitar_criacao')
     if request.method == 'POST':
         form = SolicitarExclusaoForm(request.POST)
@@ -445,6 +436,30 @@ def solicitar_exclusao(request, registro_id):
     else:
         form = SolicitarExclusaoForm()
     return render (request, 'ponto/solicitar_exclusao.html', {'form': form, 'registro': registro})
+
+
+@login_required
+def solicitar_correcao(request, registro_id):
+    registro = get_object_or_404(RegistroPonto, id=registro_id, funcionario=request.user, ativo=True)
+    if batida_tem_pedido_pendente(registro):
+        messages.error(request, BATIDA_COM_PEDIDO_PENDENTE)
+        return redirect('solicitar_criacao')
+    if request.method == 'POST':
+        form = SolicitarCorrecaoForm(request.POST, registro=registro)
+        if form.is_valid():
+            SolicitacaoAjustePonto.objects.create(
+                funcionario=request.user,
+                tipo_acao=SolicitacaoAjustePonto.SUBSTITUICAO,
+                registro=registro,
+                tipo=form.cleaned_data['tipo'],
+                data_hora=form.cleaned_data['data_hora'],
+                motivo_funcionario=form.cleaned_data['motivo_funcionario'],
+            )
+            messages.success(request, 'Pedido enviado. A batida atual vale até o seu gestor aprovar.')
+            return redirect('solicitar_criacao')
+    else:
+        form = SolicitarCorrecaoForm(registro=registro)
+    return render(request, 'ponto/solicitar_correcao.html', {'form': form, 'registro': registro})
 
 
 @login_required
@@ -508,6 +523,15 @@ def aprovar_solicitacao(request, solicitacao_id):
     solicitacao = get_object_or_404(SolicitacaoAjustePonto.objects.select_for_update(), id=solicitacao_id)
     if analisada := _solicitacao_ja_analisada(request, solicitacao):
         return analisada
+    if solicitacao.tipo_acao == SolicitacaoAjustePonto.SUBSTITUICAO:
+        try:
+            aprovar_correcao(solicitacao, request.user)
+        except BatidaJaAlterada:
+            messages.error(request, BATIDA_JA_ALTERADA)
+            return redirect('solicitacoes_pendentes')
+        nome = solicitacao.funcionario.get_full_name()
+        messages.success(request, f'Solicitação de {nome} aprovada. A batida foi corrigida.')
+        return redirect('solicitacoes_pendentes')
     if solicitacao.tipo_acao == SolicitacaoAjustePonto.CRIACAO:
         registro = RegistroPonto.objects.create(
             tipo = solicitacao.tipo,
@@ -554,7 +578,7 @@ def historico_alteracoes(request):
 
     historico = HistoricoAlteracaoPonto.objects.filter(
         registro__funcionario__in=funcionarios
-    ).select_related('registro__funcionario', 'realizado_por').order_by('-criado_em')
+    ).select_related('registro__funcionario', 'registro_anterior', 'realizado_por').order_by('-criado_em')
 
     filtro = HistoricoFiltroForm(request.GET or None, funcionarios=funcionarios)
     if filtro.is_valid():

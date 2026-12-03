@@ -7,7 +7,7 @@
     <header class="titulo-pagina">
         <div class="titulo-pagina__texto">
             <h1>Histórico de alterações</h1>
-            <p class="apoio">Inclusões e exclusões de batidas da sua equipe.</p>
+            <p class="apoio">Inclusões, exclusões e correções de batidas da sua equipe.</p>
         </div>
     </header>
 
@@ -43,12 +43,20 @@
                             <tr>
                                 <td class="sem-quebra">{{ alteracao.criado_em|date:"d/m/Y H:i" }}</td>
                                 <td class="sem-quebra">{{ alteracao.registro.funcionario.get_full_name }}</td>
-                                <td>{{ alteracao.registro.get_tipo_display }}, {{ alteracao.registro.data_hora|date:"d/m H:i" }}</td>
+                                <td>
+                                    {% if alteracao.registro_anterior %}
+                                        <s>{{ alteracao.registro_anterior.get_tipo_display }}, {{ alteracao.registro_anterior.data_hora|date:"d/m H:i" }}</s>
+                                        <span aria-label="passou para">→</span>
+                                    {% endif %}
+                                    {{ alteracao.registro.get_tipo_display }}, {{ alteracao.registro.data_hora|date:"d/m H:i" }}
+                                </td>
                                 <td>
                                     {% if alteracao.tipo_acao == 'criacao_manual' %}
                                         <span class="selo selo--info">Inclusão manual</span>
                                     {% elif alteracao.tipo_acao == 'exclusao' %}
                                         <span class="selo selo--perigo">Exclusão</span>
+                                    {% elif alteracao.tipo_acao == 'edicao' %}
+                                        <span class="selo selo--correcao">{{ alteracao.get_tipo_acao_display }}</span>
                                     {% else %}
                                         <span class="selo selo--neutro">{{ alteracao.get_tipo_acao_display }}</span>
                                     {% endif %}
@@ -63,7 +71,7 @@
         {% elif filtrado %}
             <p class="apoio">Nenhuma alteração com esses filtros. Ajuste o período ou limpe os filtros.</p>
         {% else %}
-            <p class="apoio">Nenhuma alteração registrada. Lançamentos manuais e exclusões aparecem aqui.</p>
+            <p class="apoio">Nenhuma alteração registrada. Lançamentos manuais, exclusões e correções aparecem aqui.</p>
         {% endif %}
     </section>
 </div>

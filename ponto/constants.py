@@ -26,6 +26,11 @@ INTERVALO_MINIMO_MINUTOS = 10
 # Períodos, em dias, das batidas listadas em "Bati um ponto errado"; o primeiro é o padrão
 DIAS_DE_AJUSTE = (7, 14, 30)
 
+# Corrigir batida: pedido que não muda nada e batida já trocada ou excluída antes da aprovação
+CORRECAO_SEM_MUDANCA = 'Mude o tipo ou a data e hora para pedir a correção.'
+BATIDA_COM_PEDIDO_PENDENTE = 'Esta batida já tem um pedido pendente.'
+BATIDA_JA_ALTERADA = 'Esta batida já foi alterada.'
+
 # Abas da página inicial, na ordem; "equipe" só aparece para gestores e administradores
 ABAS_DO_PAINEL = ('hoje', 'ontem', 'equipe')
 

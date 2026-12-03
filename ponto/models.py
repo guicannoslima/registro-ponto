@@ -206,6 +206,16 @@ class HistoricoAlteracaoPonto(models.Model):
 
     tipo_acao = models.CharField(max_length= 20, choices=ACAO_CHOICES)
 
+    # Na correção (Edição), `registro` é a batida nova e esta é a que ela substituiu, que fica inativa
+    registro_anterior = models.ForeignKey(
+        RegistroPonto,
+        verbose_name='batida anterior',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='correcoes',
+    )
+
     realizado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -230,11 +240,14 @@ class SolicitacaoAjustePonto(models.Model):
 
     CRIACAO = "criacao"
     EXCLUSAO = "exclusao"
+    # Correção: troca a batida de `registro` pela de `tipo` e `data_hora` num único pedido
+    SUBSTITUICAO = "substituicao"
 
     TIPO_ACAO = [
         (CRIACAO,"Criação"),
         (EXCLUSAO, "Exclusão"),
-    ] 
+        (SUBSTITUICAO, "Correção"),
+    ]
 
     tipo_acao = models.CharField(max_length=20, choices=TIPO_ACAO)
 

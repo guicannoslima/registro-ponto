@@ -18,6 +18,10 @@
             {% if solicitacao.tipo_acao == 'criacao' %}
                 <dt>Pedido</dt><dd>Inclusão de batida</dd>
                 <dt>Batida</dt><dd class="numero">{{ solicitacao.get_tipo_display }}, {{ solicitacao.data_hora|date:"d/m/Y" }} às {{ solicitacao.data_hora|time:"H:i" }}</dd>
+            {% elif solicitacao.tipo_acao == 'substituicao' %}
+                <dt>Pedido</dt><dd>Correção de batida</dd>
+                <dt>Antes</dt><dd class="numero">{{ solicitacao.registro.get_tipo_display }}, {{ solicitacao.registro.data_hora|date:"d/m/Y" }} às {{ solicitacao.registro.data_hora|time:"H:i" }}</dd>
+                <dt>Depois</dt><dd class="numero">{{ solicitacao.get_tipo_display }}, {{ solicitacao.data_hora|date:"d/m/Y" }} às {{ solicitacao.data_hora|time:"H:i" }}</dd>
             {% else %}
                 <dt>Pedido</dt><dd>Exclusão de batida</dd>
                 <dt>Batida</dt><dd class="numero">{{ solicitacao.registro.get_tipo_display }}, {{ solicitacao.registro.data_hora|date:"d/m/Y" }} às {{ solicitacao.registro.data_hora|time:"H:i" }}</dd>

@@ -2260,3 +2260,156 @@ class BancoHorasPorOrigemTests(TestCase):
         self.assertContains(da_equipe, '<h2 id="titulo-saldo">Bia</h2>', html=False)
         self.assertContains(da_equipe, 'name="funcionario"')
         self.assertContains(de_fora, '<h2 id="titulo-saldo">Gil</h2>', html=False)
+
+
+@override_settings(STORAGES=STORAGES_DE_TESTE)
+class CorrecaoBatidaTests(TestCase):
+    def setUp(self):
+        self.gestor = User.objects.create_user('ana', password='senha-forte-123', first_name='Ana', last_name='Ribeiro')
+        self.gestor.perfil.papel = Perfil.PAPEL_GESTOR
+        self.gestor.perfil.save()
+        self.pessoa = User.objects.create_user(
+            'bruno', password='senha-forte-123', first_name='Bruno', last_name='Lima'
+        )
+        self.pessoa.perfil.gestor = self.gestor.perfil
+        self.pessoa.perfil.save()
+        self.ontem = timezone.localdate() - timedelta(days=1)
+        self.batida = _batida(self.pessoa, RegistroPonto.SAIDA_CAFE, _momento(self.ontem, 15, 38))
+        self.url = reverse('solicitar_correcao', args=[self.batida.id])
+
+    def _dados(self, tipo=RegistroPonto.SAIDA_CAFE, hora=15, minuto=28):
+        return {
+            'tipo': tipo,
+            'data_hora': f'{self.ontem:%Y-%m-%d}T{hora:02d}:{minuto:02d}',
+            'motivo_funcionario': 'Saí às 15:28 e bati atrasado.',
+        }
+
+    def _pedido(self, **dados):
+        return SolicitacaoAjustePonto.objects.create(
+            funcionario=self.pessoa,
+            tipo_acao=SolicitacaoAjustePonto.SUBSTITUICAO,
+            registro=self.batida,
+            tipo=dados.get('tipo', RegistroPonto.SAIDA_CAFE),
+            data_hora=dados.get('data_hora', _momento(self.ontem, 15, 28)),
+            motivo_funcionario='Saí às 15:28 e bati atrasado.',
+        )
+
+    def test_ajustes_de_ponto_mostram_corrigir_ao_lado_de_pedir_exclusao(self):
+        self.client.force_login(self.pessoa)
+
+        resposta = self.client.get(reverse('solicitar_criacao'))
+
+        self.assertContains(resposta, f'href="{self.url}"')
+        self.assertContains(resposta, reverse('solicitar_exclusao', args=[self.batida.id]))
+
+    def test_tela_vem_preenchida_com_a_batida_atual(self):
+        self.client.force_login(self.pessoa)
+
+        resposta = self.client.get(self.url)
+
+        self.assertContains(resposta, 'Corrigir batida')
+        self.assertContains(resposta, f'value="{self.ontem:%Y-%m-%d}T15:38"')
+        self.assertContains(resposta, '<option value="saida_cafe" selected>', html=False)
+
+    def test_envia_pedido_de_correcao_sem_mexer_na_batida(self):
+        self.client.force_login(self.pessoa)
+
+        resposta = self.client.post(self.url, self._dados(tipo=RegistroPonto.VOLTA_CAFE))
+
+        self.assertRedirects(resposta, reverse('solicitar_criacao'), fetch_redirect_response=False)
+        pedido = SolicitacaoAjustePonto.objects.get()
+        self.assertEqual(pedido.tipo_acao, SolicitacaoAjustePonto.SUBSTITUICAO)
+        self.assertEqual(pedido.registro, self.batida)
+        self.assertEqual(pedido.tipo, RegistroPonto.VOLTA_CAFE)
+        self.assertEqual(pedido.data_hora, _momento(self.ontem, 15, 28))
+        self.batida.refresh_from_db()
+        self.assertTrue(self.batida.ativo)
+
+    def test_pedido_sem_mudanca_nao_e_enviado(self):
+        self.client.force_login(self.pessoa)
+
+        resposta = self.client.post(self.url, self._dados(hora=15, minuto=38))
+
+        self.assertContains(resposta, 'Mude o tipo ou a data e hora para pedir a correção.')
+        self.assertFalse(SolicitacaoAjustePonto.objects.exists())
+
+    def test_batida_com_pedido_pendente_nao_aceita_outro(self):
+        self._pedido()
+        self.client.force_login(self.pessoa)
+
+        lista = self.client.get(reverse('solicitar_criacao'))
+        correcao = self.client.post(self.url, self._dados(minuto=20))
+        exclusao = self.client.post(
+            reverse('solicitar_exclusao', args=[self.batida.id]), {'motivo_funcionario': 'Bati errado.'}
+        )
+
+        self.assertContains(lista, 'Correção pendente')
+        self.assertNotContains(lista, f'href="{self.url}"')
+        self.assertRedirects(correcao, reverse('solicitar_criacao'), fetch_redirect_response=False)
+        self.assertRedirects(exclusao, reverse('solicitar_criacao'), fetch_redirect_response=False)
+        self.assertEqual(SolicitacaoAjustePonto.objects.count(), 1)
+
+    def test_nao_corrige_batida_de_outra_pessoa(self):
+        self.client.force_login(self.gestor)
+
+        resposta = self.client.get(self.url)
+
+        self.assertEqual(resposta.status_code, 404)
+
+    def test_pendentes_mostram_antes_e_depois(self):
+        self._pedido(tipo=RegistroPonto.VOLTA_CAFE)
+        self.client.force_login(self.gestor)
+
+        resposta = self.client.get(reverse('solicitacoes_pendentes'))
+
+        self.assertContains(resposta, 'selo--correcao')
+        self.assertContains(resposta, f'<s>Saída para o café, {self.ontem:%d/%m/%Y} às 15:38</s>', html=False)
+        self.assertContains(resposta, f'Volta do café, {self.ontem:%d/%m/%Y} às 15:28')
+
+    def test_aprovar_troca_a_batida_e_registra_edicao(self):
+        pedido = self._pedido(tipo=RegistroPonto.VOLTA_CAFE)
+        self.client.force_login(self.gestor)
+
+        self.client.post(reverse('aprovar_solicitacao', args=[pedido.id]))
+
+        self.batida.refresh_from_db()
+        self.assertFalse(self.batida.ativo)
+        nova = RegistroPonto.objects.get(funcionario=self.pessoa, ativo=True)
+        self.assertEqual((nova.tipo, nova.data_hora), (RegistroPonto.VOLTA_CAFE, _momento(self.ontem, 15, 28)))
+        historico = HistoricoAlteracaoPonto.objects.get()
+        self.assertEqual(historico.tipo_acao, HistoricoAlteracaoPonto.EDICAO)
+        self.assertEqual((historico.registro, historico.registro_anterior), (nova, self.batida))
+        pedido.refresh_from_db()
+        self.assertEqual(pedido.status, SolicitacaoAjustePonto.APROVADO)
+        self.assertEqual(pedido.gestor_revisor, self.gestor)
+
+        tela = self.client.get(reverse('historico_alteracoes'))
+        self.assertContains(tela, f'<s>Saída para o café, {self.ontem:%d/%m} 15:38</s>', html=False)
+
+    def test_aprovar_batida_ja_alterada_mantem_o_pedido_pendente(self):
+        pedido = self._pedido()
+        self.batida.ativo = False
+        self.batida.save()
+        self.client.force_login(self.gestor)
+
+        resposta = self.client.post(reverse('aprovar_solicitacao', args=[pedido.id]), follow=True)
+
+        self.assertContains(resposta, 'Esta batida já foi alterada.')
+        pedido.refresh_from_db()
+        self.assertEqual(pedido.status, SolicitacaoAjustePonto.PENDENTE)
+        self.assertFalse(RegistroPonto.objects.filter(ativo=True).exists())
+        self.assertFalse(HistoricoAlteracaoPonto.objects.exists())
+
+    def test_rejeitar_correcao_mantem_a_batida(self):
+        pedido = self._pedido()
+        self.client.force_login(self.gestor)
+        url = reverse('rejeitar_solicitacao', args=[pedido.id])
+
+        tela = self.client.get(url)
+        self.client.post(url, {'motivo_rejeicao': 'O horário estava certo.'})
+
+        self.assertContains(tela, 'Correção de batida')
+        self.batida.refresh_from_db()
+        self.assertTrue(self.batida.ativo)
+        pedido.refresh_from_db()
+        self.assertEqual(pedido.status, SolicitacaoAjustePonto.REJEITADO)

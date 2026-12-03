@@ -30,6 +30,8 @@
     --perigo: #a62c35;
     --perigo-escuro: #8a232b;
     --perigo-fundo: #fdecef;
+    --correcao: #5b3fa6;
+    --correcao-fundo: #eee8fb;
     --extra: #c98a12;
     --raio: 12px;
 
@@ -371,6 +373,7 @@
 .selo--atencao { background: var(--atencao-fundo); color: var(--atencao); }
 .selo--perigo { background: var(--perigo-fundo); color: var(--perigo); }
 .selo--neutro { background: #eef2f6; color: var(--texto-apoio); }
+.selo--correcao { background: var(--correcao-fundo); color: var(--correcao); }
 
 /* ---------- campos ---------- */
 
@@ -641,6 +644,14 @@
 .lista-batidas__acao {
     width: 56px;
     text-align: right;
+}
+
+/* Corrigir e Pedir exclusão lado a lado, em Ajustes de ponto */
+.lista-batidas__links {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px 24px;
 }
 
 .lista-batidas__repetida .lista-batidas__nome {
@@ -986,6 +997,34 @@ span.batida-celula {
     align-items: center;
     gap: 10px;
     font-weight: 600;
+}
+
+/* Correção: selo e, abaixo, a batida antes (riscada) e depois */
+.solicitacao__selo {
+    align-self: flex-start;
+}
+
+.solicitacao__troca {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 2px 16px;
+    margin: 0;
+}
+
+.solicitacao__troca dt {
+    color: var(--texto-apoio);
+    font-size: 14px;
+}
+
+.solicitacao__troca dd {
+    margin: 0;
+    font-weight: 600;
+}
+
+.solicitacao__troca s {
+    color: var(--texto-apoio);
+    font-weight: 400;
 }
 
 .vazio {
@@ -1490,6 +1529,8 @@ html[data-tema="escuro"] .principal-interno {
     --perigo: #ff8a93;
     --perigo-escuro: #ffb3b9;
     --perigo-fundo: #3d1c22;
+    --correcao: #c7b5f5;
+    --correcao-fundo: #2c2447;
     --extra: #e0a93a;
 }
 

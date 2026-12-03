@@ -27,3 +27,7 @@ class ErroImportacao(Exception):
 
 class JornadaEmUso(Exception):
     """A jornada já foi vinculada a alguém e não pode ser excluída, só inativada."""
+
+
+class BatidaJaAlterada(Exception):
+    """A batida que o pedido corrige já foi excluída ou trocada por outro caminho."""

@@ -43,11 +43,17 @@
                             <li>
                                 <span class="lista-batidas__nome">{{ registro.get_tipo_display }}</span>
                                 <span class="lista-batidas__hora">{{ registro.data_hora|time:"H:i" }}</span>
-                                {% if registro.id in ids_pendentes %}
+                                {% if registro.id in pendentes.correcao %}
+                                    <span class="selo selo--correcao">Correção pendente</span>
+                                {% elif registro.id in pendentes.exclusao %}
                                     <span class="selo selo--atencao">Exclusão pendente</span>
                                 {% else %}
-                                    <a href="{% url 'solicitar_exclusao' registro.id %}" class="link"
-                                       aria-label="Pedir exclusão da {{ registro.get_tipo_display|lower }} de {{ registro.data_hora|date:'d/m' }} às {{ registro.data_hora|time:'H:i' }}">Pedir exclusão</a>
+                                    <span class="lista-batidas__links">
+                                        <a href="{% url 'solicitar_correcao' registro.id %}" class="link"
+                                           aria-label="Corrigir a {{ registro.get_tipo_display|lower }} de {{ registro.data_hora|date:'d/m' }} às {{ registro.data_hora|time:'H:i' }}">Corrigir</a>
+                                        <a href="{% url 'solicitar_exclusao' registro.id %}" class="link"
+                                           aria-label="Pedir exclusão da {{ registro.get_tipo_display|lower }} de {{ registro.data_hora|date:'d/m' }} às {{ registro.data_hora|time:'H:i' }}">Pedir exclusão</a>
+                                    </span>
                                 {% endif %}
                             </li>
                         {% endfor %}

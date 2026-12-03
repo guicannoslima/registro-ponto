@@ -6,7 +6,13 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from .constants import ESCOLHA_DE_BATIDA, FOTO_PERFIL_MAX_BYTES, LEMBRETES_PONTO_AJUDA, PLANILHA_MAX_BYTES
+from .constants import (
+    CORRECAO_SEM_MUDANCA,
+    ESCOLHA_DE_BATIDA,
+    FOTO_PERFIL_MAX_BYTES,
+    LEMBRETES_PONTO_AJUDA,
+    PLANILHA_MAX_BYTES,
+)
 from .email import cifrar_senha
 from .models import (
     ConfiguracaoEmail,
@@ -89,6 +95,23 @@ class SolicitarCriacaoForm(forms.ModelForm):
             'data_hora': 'Data e hora',
             'motivo_funcionario': 'Motivo',
         }
+
+
+class SolicitarCorrecaoForm(SolicitarCriacaoForm):
+    """Corrigir batida: tipo e data e hora começam com os da batida atual e precisam mudar."""
+
+    def __init__(self, *args, registro, **kwargs):
+        self.registro = registro
+        self.data_hora_atual = timezone.localtime(registro.data_hora).replace(second=0, microsecond=0)
+        kwargs.setdefault('initial', {'tipo': registro.tipo, 'data_hora': self.data_hora_atual})
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        dados = super().clean()
+        tipo, data_hora = dados.get('tipo'), dados.get('data_hora')
+        if tipo == self.registro.tipo and data_hora == self.data_hora_atual:
+            raise forms.ValidationError(CORRECAO_SEM_MUDANCA)
+        return dados
 
 
 class SolicitarExclusaoForm(forms.Form):

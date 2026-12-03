@@ -47,7 +47,14 @@ from .constants import (
     ROTULOS_CURTOS,
     TOLERANCIA_SALDO,
 )
-from .exceptions import CadastroFacialAusente, ErroBatida, ErroFacial, ErroImportacao, JornadaEmUso
+from .exceptions import (
+    BatidaJaAlterada,
+    CadastroFacialAusente,
+    ErroBatida,
+    ErroFacial,
+    ErroImportacao,
+    JornadaEmUso,
+)
 from .facial import extrair_vetor, identificar
 from .models import (
     CadastroFacial,
@@ -58,6 +65,7 @@ from .models import (
     Jornada,
     Perfil,
     RegistroPonto,
+    SolicitacaoAjustePonto,
     VinculoJornada,
 )
 from .permissoes import funcionarios_visiveis
@@ -1120,3 +1128,55 @@ def importar_planilha_ponto(arquivo, pessoa, responsavel):
         'folgas_substituidas': len(folgas_canceladas),
         'avisos': avisos,
     }
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Pedidos de ajuste sobre batidas existentes (exclusão e correção)
+# ---------------------------------------------------------------------------------------------------------------------
+def pedidos_pendentes(usuario):
+    """Batidas do usuário com pedido pendente, separadas pelo selo que a tela mostra."""
+    pedidos = SolicitacaoAjustePonto.objects.filter(
+        funcionario=usuario,
+        status=SolicitacaoAjustePonto.PENDENTE,
+        tipo_acao__in=[SolicitacaoAjustePonto.EXCLUSAO, SolicitacaoAjustePonto.SUBSTITUICAO],
+    ).values_list('registro_id', 'tipo_acao')
+    pendentes = {'exclusao': set(), 'correcao': set()}
+    for registro_id, acao in pedidos:
+        chave = 'exclusao' if acao == SolicitacaoAjustePonto.EXCLUSAO else 'correcao'
+        pendentes[chave].add(registro_id)
+    return pendentes
+
+
+def batida_tem_pedido_pendente(registro):
+    """Uma batida aceita um pedido de exclusão ou de correção por vez."""
+    return SolicitacaoAjustePonto.objects.filter(
+        registro=registro,
+        status=SolicitacaoAjustePonto.PENDENTE,
+        tipo_acao__in=[SolicitacaoAjustePonto.EXCLUSAO, SolicitacaoAjustePonto.SUBSTITUICAO],
+    ).exists()
+
+
+@transaction.atomic
+def aprovar_correcao(solicitacao, gestor):
+    """Troca a batida antiga pela corrigida de uma vez: a antiga fica inativa e o histórico guarda as duas."""
+    anterior = RegistroPonto.objects.select_for_update().filter(pk=solicitacao.registro_id, ativo=True).first()
+    if anterior is None:
+        raise BatidaJaAlterada
+    anterior.ativo = False
+    anterior.save(update_fields=['ativo'])
+    nova = RegistroPonto.objects.create(
+        funcionario=anterior.funcionario,
+        tipo=solicitacao.tipo,
+        data_hora=solicitacao.data_hora,
+    )
+    HistoricoAlteracaoPonto.objects.create(
+        registro=nova,
+        registro_anterior=anterior,
+        tipo_acao=HistoricoAlteracaoPonto.EDICAO,
+        realizado_por=gestor,
+        motivo=solicitacao.motivo_funcionario,
+    )
+    solicitacao.status = SolicitacaoAjustePonto.APROVADO
+    solicitacao.gestor_revisor = gestor
+    solicitacao.save(update_fields=['status', 'gestor_revisor'])
+    return nova

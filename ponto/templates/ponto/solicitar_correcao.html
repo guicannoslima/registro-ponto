@@ -1,0 +1,35 @@
+{% extends 'ponto/base_interna.html' %}
+
+{% block title %}Corrigir batida - Registro de Ponto{% endblock %}
+
+{% block conteudo %}
+<div class="pagina">
+    <header class="titulo-pagina titulo-pagina--voltar">
+        {% url 'solicitar_criacao' as url_ajustes %}
+        {% include 'ponto/_voltar.html' with url=url_ajustes destino='Ajustes de ponto' %}
+        <div class="titulo-pagina__texto">
+            <h1>Corrigir batida</h1>
+        </div>
+    </header>
+
+    <section class="cartao-interno cartao-interno--estreito" aria-label="Pedir correção">
+        <dl class="resumo">
+            <dt>Batida atual</dt><dd>{{ registro.get_tipo_display }}</dd>
+            <dt>Data e hora</dt><dd class="numero">{{ registro.data_hora|date:"d/m/Y" }} às {{ registro.data_hora|time:"H:i" }}</dd>
+        </dl>
+        <p class="apoio">Os campos já vêm com a batida atual. Mude o que estiver errado.</p>
+        <form method="post" class="campos" novalidate>
+            {% csrf_token %}
+            {% include 'ponto/_erros_formulario.html' %}
+            {% include 'ponto/_campo.html' with campo=form.tipo %}
+            {% include 'ponto/_campo.html' with campo=form.data_hora %}
+            {% include 'ponto/_campo.html' with campo=form.motivo_funcionario %}
+            <p class="aviso aviso--info">A batida atual continua valendo até o seu gestor aprovar. Na aprovação, ela é trocada por esta, e o histórico guarda as duas.</p>
+            <div class="acoes">
+                <button type="submit" class="btn">Enviar pedido</button>
+                <a href="{% url 'solicitar_criacao' %}" class="btn btn--secundario">Cancelar</a>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}
