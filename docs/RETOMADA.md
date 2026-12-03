@@ -66,7 +66,7 @@ O gestor precisa cadastrar os rostos reais antes do uso. Não há prova de vida
 | Relatório | **Gerar relatório** mostra o cartão ponto em PDF num iframe; **Baixar PDF** baixa o arquivo |
 | PDF | Cartão ponto no modelo de mercado, um por pessoa e por mês, cada um inteiro numa página ([Uso](USO.md#relatório-de-banco-de-horas)) |
 | Perfil | Todo usuário ganha perfil por signal ([decisão](DECISOES.md#perfil-criado-por-signal--18112026)) |
-| Testes | 164 testes em `ponto/tests.py`; em 26/11, 163 aprovados no container e só a falha conhecida da foto de perfil ([Testes](TESTES.md)) |
+| Testes | 175 testes em `ponto/tests.py`; em 03/12, 174 aprovados no container e só a falha conhecida da foto de perfil ([Testes](TESTES.md)) |
 | Folgas e banco de horas | Gestão › Folgas, banco de horas desde a primeira batida com adicional de domingo, tela por mês de origem e saldo no cartão ponto ([Uso](USO.md#folgas-e-banco-de-horas)) |
 | Planilha retroativa | Importação de `.xlsx` de banco de horas; o administrador acha o colaborador pelo CPF e o gestor escolhe o colaborador |
 | Instalação | Instalação e reexecução verificadas em Ubuntu 24.04 no Docker; falta VM completa e certificado real ([teste](TESTES.md#instalação-em-ubuntu-2404-no-docker--19112026)) |
@@ -346,4 +346,22 @@ vínculo que valia em 28/11/2026 guardava a cópia antiga e cobrava esse sábado
   da pessoa passa a mostrar esse vínculo no histórico de jornadas.
 - Não tem volta automática: faça o backup antes do deploy.
 - **Próximo, combinado em 03/12:** opção **Substituir** no ajuste de ponto (hoje só há criação
-  e exclusão), num único pedido aprovado de uma vez.
+  e exclusão), num único pedido aprovado de uma vez. Feito; ver a seção abaixo.
+
+## Corrigir batida (03/12/2026)
+
+Plano aprovado pelo usuário; pranchas na página **Corrigir batida** do Figcraft (prévias em
+`design/previas/corrigir-batida/`), aprovadas com o selo lilás, o aviso "Esta batida já foi
+alterada." e o link de período como já estava. Regra de uso em [Uso](USO.md#ajustes-de-ponto).
+
+- **Modelo:** `SolicitacaoAjustePonto.SUBSTITUICAO` (rótulo **Correção**): `registro` é a batida
+  atual; `tipo` e `data_hora`, a corrigida. `HistoricoAlteracaoPonto.registro_anterior` guarda a
+  batida substituída; o histórico usa a ação `EDICAO`. Migração `0017_correcao_de_batida`.
+- **Colaborador:** `solicitar_correcao` e `SolicitarCorrecaoForm` (o tipo pode mudar; sem mudança,
+  `CORRECAO_SEM_MUDANCA`). Uma batida aceita um pedido de exclusão ou correção por vez
+  (`batida_tem_pedido_pendente`); os selos vêm de `pedidos_pendentes`, também no painel.
+- **Gestor:** `aprovar_correcao` em `services.py` desativa a antiga, cria a nova e registra a
+  Edição numa transação; se a antiga já estiver inativa, levanta `BatidaJaAlterada` e o pedido
+  continua pendente. **Corrigir direto pelo gestor, sem pedido, fica para depois** (decisão do
+  usuário).
+- **Testes:** `CorrecaoBatidaTests` (10). Falta o teste do usuário no navegador.

@@ -42,7 +42,8 @@ próprio (`/?aba=ontem`, `/?aba=equipe`) e as setas do teclado trocam de aba.
   descontando o almoço; azul em andamento e verde com a jornada completa. Passada a
   jornada de `7h45min` mais a tolerância de 10 minutos, um trecho âmbar mostra a hora
   extra. Abaixo, o que falta (ou a hora extra) e a jornada do dia.
-- **Batidas de hoje**, com **Pedir exclusão** em cada uma, ou o selo **Exclusão pendente**.
+- **Batidas de hoje**, com **Pedir exclusão** em cada uma, ou o selo **Exclusão pendente** ou
+  **Correção pendente**.
 - **Ontem**: a linha do dia anterior, o total trabalhado, a situação e as batidas.
 - **Sua equipe**: uma linha por pessoa, com a situação (**Em jornada**, **No almoço**,
   **No café**, **Jornada encerrada** ou **Sem entrada**), a última batida e as horas trabalhadas.
@@ -60,10 +61,21 @@ O menu do topo se adapta ao papel: gestores e administradores veem também
 - **Inclusão**: para uma batida esquecida, com tipo, data e hora e motivo.
 - **Exclusão**: para uma batida registrada por engano, a partir do painel e com
   motivo. Cada colaborador só pede a exclusão das próprias batidas.
+- **Correção**: em **Ajustes de ponto › Bati um ponto errado**, o link **Corrigir** de cada
+  batida abre **Corrigir batida**, com o tipo e a data e hora já preenchidos com a batida
+  atual. A pessoa muda o que estiver errado, inclusive o tipo, e informa o motivo. Um pedido
+  que não muda nada não é enviado. Substitui o par exclusão + inclusão por um único pedido.
+
+Uma batida aceita um pedido de exclusão ou de correção por vez: enquanto houver um pendente,
+ela mostra o selo **Exclusão pendente** ou **Correção pendente** e não aceita outro.
 
 Gestores e administradores revisam as solicitações da equipe em **Solicitações Pendentes**:
 
-1. **Aprovar** inclui ou exclui a batida e registra a alteração no histórico.
+1. **Aprovar** inclui, exclui ou corrige a batida e registra a alteração no histórico. A
+   correção mostra **Antes** (riscado) e **Depois**; ao aprovar, tudo acontece de uma vez: a
+   batida antiga fica inativa, sem ser apagada, e a corrigida é criada. Se a batida antiga já
+   tiver sido excluída ou corrigida por outro caminho, o pedido continua pendente com o aviso
+   "Esta batida já foi alterada." e o gestor pode rejeitá-lo.
 2. **Rejeitar** pede o motivo da rejeição.
 
 **Equipe** mostra uma linha por pessoa, com a situação, as 6 batidas do dia e as horas
@@ -71,7 +83,8 @@ trabalhadas; clicar num horário abre a exclusão daquela batida. Gestores tamb�
 batidas manualmente, sempre com motivo; ao escolher a pessoa e a data, o lançamento mostra
 as batidas que ela já tem no dia.
 A exclusão marca o registro como inativo (soft delete) e não o remove do banco.
-**Histórico de Alterações** lista inclusões e exclusões da equipe, com a batida alterada,
+**Histórico de Alterações** lista inclusões, exclusões e correções (ação **Edição**, com a
+batida antiga riscada e a nova) da equipe, com a batida alterada,
 quem fez, quando e por quê, e filtra por colaborador, ação e período.
 
 ## Relatório de banco de horas
@@ -126,6 +139,7 @@ empresa e o horário impresso ficam em `ponto/constants.py`.
 | `/bater_ponto/` | Registra a próxima batida | Todos |
 | `/ponto/solicitar/criacao/` | Solicitar inclusão de batida | Todos |
 | `/ponto/solicitar/exclusao/<id>/` | Solicitar exclusão de batida | Dono da batida |
+| `/ponto/solicitar/correcao/<id>/` | Corrigir batida (pedido de correção) | Dono da batida |
 | `/ponto/solicitacoes_pendentes/` | Solicitações pendentes da equipe | Gestor e Administrador |
 | `/ponto/aprovar/<id>/` | Aprovar solicitação | Gestor e Administrador |
 | `/ponto/rejeitar/<id>/` | Rejeitar solicitação com motivo | Gestor e Administrador |

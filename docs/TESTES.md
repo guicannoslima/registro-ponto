@@ -381,3 +381,16 @@ Num caso forçado, com todas as observações em duas linhas, o cartão foi redu
 
 Suíte completa no container temporário: 164 testes, 163 aprovados e só a falha conhecida da foto
 de perfil. `check`, `makemigrations --check --dry-run` e Ruff nos arquivos alterados passaram.
+
+## Corrigir batida — 03/12/2026
+
+`CorrecaoBatidaTests` (10 testes) cobre o link **Corrigir** na lista, a tela preenchida com a
+batida atual, o envio sem mexer na batida, o pedido sem mudança, o bloqueio de um segundo pedido
+(correção ou exclusão) na mesma batida, a batida de outra pessoa (404), o antes e depois em
+Solicitações pendentes, a aprovação com a batida antiga inativa e a **Edição** no histórico, a
+aprovação de batida já alterada (o pedido continua pendente) e a rejeição.
+
+Suíte completa no container temporário: 175 testes, 174 aprovados e só a falha conhecida da foto
+de perfil. `check`, `makemigrations --check --dry-run` e Ruff nos arquivos alterados passaram; os
+três avisos antigos de `models.py` continuam. O teste da tela no navegador fica com o usuário.
+
