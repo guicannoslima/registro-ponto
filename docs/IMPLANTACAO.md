@@ -147,4 +147,18 @@ python manage.py sincronizar_feriados --ano 2027
 ```
 
 A tela **Administração → Feriados** carrega qualquer ano entre 2000 e 2099.
+
+## Descartar o ponto anterior a julho de 2026
+
+O banco de horas começa na primeira batida ativa. O comando `descartar_antes_de` tira do ponto
+as batidas e folgas anteriores a uma data (padrão: 01/07/2026, `INICIO_DA_CONTAGEM`), para não
+contar falta nem extra do período. Nada é apagado: as batidas ficam inativas com uma exclusão
+no histórico, e as folgas, canceladas. Sem `--aplicar`, só mostra o que mudaria.
+
+```bash
+docker compose exec web python manage.py descartar_antes_de --usuario LOGIN_OU_CPF
+docker compose exec web python manage.py descartar_antes_de --usuario LOGIN_OU_CPF --aplicar
+```
+
+`--usuario` pode se repetir; `--todos` aplica a todas as contas; `--data AAAA-MM-DD` muda o corte.
 Veja as regras e limitações em [Jornadas e feriados](USO.md#jornadas-e-feriados).

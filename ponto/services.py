@@ -37,6 +37,7 @@ from .constants import (
     LEMBRETE_TITULO_NA_HORA,
     MESES,
     MOTIVO_COMPENSACAO_IMPORTADA,
+    MOTIVO_DESCARTE_ANTIGO,
     MOTIVO_FOLGA_IMPORTADA,
     MOTIVOS_FOLGA_IMPORTADA_POR_DATA,
     PLANILHA_ABA_RESUMO,
@@ -771,6 +772,38 @@ def cancelar_folga(folga, responsavel):
     folga.cancelada_em = timezone.now()
     folga.save(update_fields=['ativa', 'cancelada_por', 'cancelada_em'])
 
+
+def descartar_antes_de(funcionarios, data, aplicar=False):
+    """Tira do ponto tudo o que for anterior a `data`: batidas e folgas deixam de contar, sem apagar do banco.
+
+    O banco de horas começa na primeira batida ativa, então sem as batidas antigas não sobram faltas nem extras
+    do período. As batidas ficam inativas com uma exclusão no histórico, e as folgas, canceladas (as de
+    compensação também deixam de abater horas). Sem `aplicar`, só conta o que mudaria.
+    Devolve {pk: {'pessoa', 'batidas', 'folgas', 'saldo_antes', 'saldo_depois'}}.
+    """
+    resumo = {}
+    for pessoa in funcionarios:
+        batidas = RegistroPonto.objects.filter(funcionario=pessoa, ativo=True, data_hora__date__lt=data)
+        folgas = Folga.objects.filter(funcionario=pessoa, ativa=True, data__lt=data)
+        linha = {
+            'pessoa': pessoa,
+            'batidas': batidas.count(),
+            'folgas': folgas.count(),
+            'saldo_antes': saldo_banco_horas(pessoa),
+        }
+        if aplicar and (linha['batidas'] or linha['folgas']):
+            motivo = MOTIVO_DESCARTE_ANTIGO.format(data=data)
+            with transaction.atomic():
+                registros = list(batidas.select_for_update())
+                RegistroPonto.objects.filter(pk__in=[r.pk for r in registros]).update(ativo=False)
+                HistoricoAlteracaoPonto.objects.bulk_create(
+                    HistoricoAlteracaoPonto(registro=r, tipo_acao=HistoricoAlteracaoPonto.EXCLUSAO, motivo=motivo)
+                    for r in registros
+                )
+                folgas.update(ativa=False, cancelada_em=timezone.now())
+        linha['saldo_depois'] = saldo_banco_horas(pessoa) if aplicar else None
+        resumo[pessoa.pk] = linha
+    return resumo
 
 @transaction.atomic
 def vincular_jornada(perfil, jornada, inicio):

@@ -26,6 +26,10 @@ INTERVALO_MINIMO_MINUTOS = 10
 # Períodos, em dias, das batidas listadas em "Bati um ponto errado"; o primeiro é o padrão
 DIAS_DE_AJUSTE = (7, 14, 30)
 
+# Rotina descartar_antes_de: data a partir da qual o ponto passa a contar e o motivo gravado no histórico.
+INICIO_DA_CONTAGEM = date(2026, 7, 1)
+MOTIVO_DESCARTE_ANTIGO = 'Período anterior ao início da contagem do ponto ({data:%d/%m/%Y}).'
+
 # Corrigir batida: pedido que não muda nada e batida já trocada ou excluída antes da aprovação
 CORRECAO_SEM_MUDANCA = 'Mude o tipo ou a data e hora para pedir a correção.'
 BATIDA_COM_PEDIDO_PENDENTE = 'Esta batida já tem um pedido pendente.'

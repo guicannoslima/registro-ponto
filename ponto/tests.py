@@ -2413,3 +2413,59 @@ class CorrecaoBatidaTests(TestCase):
         self.assertTrue(self.batida.ativo)
         pedido.refresh_from_db()
         self.assertEqual(pedido.status, SolicitacaoAjustePonto.REJEITADO)
+
+
+class DescarteAntesDeTests(TestCase):
+    def setUp(self):
+        self.pessoa = User.objects.create_user('carla_descarte', first_name='Carla')
+        self.outra = User.objects.create_user('davi_descarte', first_name='Davi')
+        self.junho = date(2026, 6, 29)  # segunda
+        self.julho = date(2026, 7, 1)  # quarta
+        for pessoa in (self.pessoa, self.outra):
+            _batida(pessoa, RegistroPonto.ENTRADA, _momento(self.junho, 8))
+            _batida(pessoa, RegistroPonto.SAIDA, _momento(self.junho, 18))  # extra de junho
+        _batida(self.pessoa, RegistroPonto.ENTRADA, _momento(self.julho, 9))
+        _batida(self.pessoa, RegistroPonto.SAIDA, _momento(self.julho, 16, 45))  # 7h45: saldo zero
+
+    def test_descarta_so_o_anterior_e_zera_faltas_e_extras_de_antes(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        from .models import Folga
+        from .services import saldo_banco_horas
+
+        Folga.objects.create(
+            funcionario=self.pessoa, data=self.junho, tipo=Folga.COMPENSACAO, horas_abatidas=timedelta(hours=7),
+            motivo='Teste',
+        )
+        with patch('django.utils.timezone.localdate', return_value=self.julho + timedelta(days=1)):
+            self.assertNotEqual(saldo_banco_horas(self.pessoa), timedelta())
+            saida = StringIO()
+            call_command('descartar_antes_de', usuario=['carla_descarte'], stdout=saida)
+            self.assertIn('Simulação', saida.getvalue())
+            self.assertEqual(RegistroPonto.objects.filter(funcionario=self.pessoa, ativo=True).count(), 4)
+
+            call_command('descartar_antes_de', usuario=['carla_descarte'], aplicar=True, stdout=StringIO())
+            self.assertEqual(saldo_banco_horas(self.pessoa), timedelta())
+
+        antigas = RegistroPonto.objects.filter(funcionario=self.pessoa, data_hora__date__lt=self.julho)
+        self.assertFalse(antigas.filter(ativo=True).exists())
+        self.assertEqual(
+            HistoricoAlteracaoPonto.objects.filter(
+                registro__in=antigas, tipo_acao=HistoricoAlteracaoPonto.EXCLUSAO
+            ).count(),
+            2,
+        )
+        self.assertEqual(RegistroPonto.objects.filter(funcionario=self.pessoa, ativo=True).count(), 2)
+        self.assertFalse(Folga.objects.filter(funcionario=self.pessoa, ativa=True).exists())
+        self.assertEqual(RegistroPonto.objects.filter(funcionario=self.outra, ativo=True).count(), 2)
+
+    def test_exige_usuario_ou_todos(self):
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+
+        with self.assertRaises(CommandError):
+            call_command('descartar_antes_de')
+        with self.assertRaises(CommandError):
+            call_command('descartar_antes_de', usuario=['ninguem'])
