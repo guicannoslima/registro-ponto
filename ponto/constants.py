@@ -158,7 +158,8 @@ LEMBRETE_ATRASO_MAXIMO_MINUTOS = 10
 LEMBRETES_PONTO_AJUDA = (
     f'Avisa no navegador {LEMBRETE_ANTECEDENCIA_MINUTOS} minutos antes de cada batida prevista na jornada, '
     f'inclusive o café, na hora certa e, se a batida não for feita, a cada {LEMBRETE_INTERVALO_ATRASO_MINUTOS} '
-    f'minutos até {LEMBRETE_ATRASO_MAXIMO_MINUTOS} minutos de atraso. Só funciona com o sistema aberto em uma aba.'
+    f'minutos até {LEMBRETE_ATRASO_MAXIMO_MINUTOS} minutos de atraso. A volta do almoço, o café e a saída contam a '
+    'partir das batidas feitas no dia. Só funciona com o sistema aberto em uma aba.'
 )
 # A página consulta o servidor neste intervalo; o servidor decide pelo relógio dele
 LEMBRETE_CONSULTA_SEGUNDOS = 30
@@ -167,6 +168,12 @@ LEMBRETE_ETAPAS = (
     -LEMBRETE_ANTECEDENCIA_MINUTOS,
     0,
     *range(LEMBRETE_INTERVALO_ATRASO_MINUTOS, LEMBRETE_ATRASO_MAXIMO_MINUTOS + 1, LEMBRETE_INTERVALO_ATRASO_MINUTOS),
+)
+# Batidas cujo aviso conta da anterior, com o intervalo da jornada; entrada e saída para o almoço têm horário fixo
+LEMBRETE_CONTA_DA_BATIDA_ANTERIOR = (
+    (RegistroPonto.SAIDA_ALMOCO, RegistroPonto.VOLTA_ALMOCO),
+    (RegistroPonto.VOLTA_ALMOCO, RegistroPonto.SAIDA_CAFE),
+    (RegistroPonto.SAIDA_CAFE, RegistroPonto.VOLTA_CAFE),
 )
 LEMBRETE_TITULO_ANTES = '{batida} em {minutos}'
 LEMBRETE_TITULO_NA_HORA = 'Hora da {batida}'

@@ -295,7 +295,21 @@ como **Entrada não registrada hoje** ou **Saída almoço não registrada hoje**
 **Solicitar ajuste de ponto**. O alerta só aparece depois de acabarem os avisos de atraso da batida que
 faltou (no café, que tem só 15 minutos de intervalo, ele vem logo depois do último atraso). A última
 batida do dia, a saída, não tem batida seguinte, então não gera alerta. Quem tem jornada própria recebe pelos horários dela; os demais, pelo
-horário de referência do cartão (09:00, 12:45, 14:00, 16:15, 16:30 e 18:00). O servidor decide
+horário de referência do cartão (09:00, 12:45, 14:00, 16:15, 16:30 e 18:00).
+
+A jornada dá o horário dos primeiros avisos e a duração dos períodos; as batidas feitas ajustam o resto
+(decisão do usuário em 14/12/2026):
+
+| Aviso | Quando |
+| --- | --- |
+| Entrada e saída para o almoço | No horário da jornada, mesmo com entrada atrasada |
+| Volta do almoço | Saída real para o almoço + duração do almoço na jornada |
+| Saída para o café | Volta real do almoço + tempo previsto na jornada entre as duas |
+| Volta do café | Saída real para o café + duração do café na jornada |
+| Saída | Entrada real + carga do dia + almoço feito; o café é remunerado e não adia a saída |
+
+Exemplo na jornada de referência: entrada às 09:30 e almoço das 13:30 às 14:50 dão saída para o café às
+17:05 e saída às 18:35. O servidor decide
 pelo relógio dele, e a página consulta a cada 30 segundos, então o aviso chega em até 1 minuto.
 Com várias abas abertas, o mesmo aviso aparece uma vez só. O terminal compartilhado não
 dispara avisos.

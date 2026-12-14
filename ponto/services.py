@@ -27,6 +27,7 @@ from .constants import (
     HORARIO_DE_TRABALHO,
     INTERVALO_MINIMO_MINUTOS,
     JORNADA_DIARIA,
+    LEMBRETE_CONTA_DA_BATIDA_ANTERIOR,
     LEMBRETE_CORPO,
     LEMBRETE_ETAPAS,
     LEMBRETE_FALTANTE_CORPO,
@@ -891,6 +892,38 @@ def horarios_previstos(usuario, data, configuracao=None):
     }
 
 
+def horarios_dos_lembretes(previstos, batidas, carga, data):
+    """Momento esperado de cada batida do dia ({tipo: datetime}), a partir da jornada e das batidas já feitas.
+
+    Entrada e saída para o almoço seguem o horário da jornada. A volta do almoço, a saída e a volta do café contam o
+    intervalo da jornada a partir da batida anterior, e a saída fecha a carga: entrada + carga + almoço feito. O café
+    é remunerado e não adia a saída. Sem a batida de referência, vale o momento esperado dela.
+    """
+    esperados = {
+        tipo: timezone.make_aware(datetime.combine(data, hora), timezone.get_current_timezone())
+        for tipo, hora in previstos.items()
+    }
+    intervalos = {
+        (anterior, tipo): esperados[tipo] - esperados[anterior]
+        for anterior, tipo in LEMBRETE_CONTA_DA_BATIDA_ANTERIOR
+        if anterior in esperados and tipo in esperados
+    }
+
+    def referencia(tipo):
+        # Sem os segundos, para o aviso bater com a hora que aparece na tela.
+        return batidas[tipo].replace(second=0, microsecond=0) if tipo in batidas else esperados[tipo]
+
+    # Na ordem do dia: cada momento ajustado serve de referência para o seguinte.
+    for (anterior, tipo), intervalo in intervalos.items():
+        esperados[tipo] = referencia(anterior) + intervalo
+    if RegistroPonto.ENTRADA in esperados and RegistroPonto.SAIDA in esperados:
+        saida = referencia(RegistroPonto.ENTRADA) + carga
+        if RegistroPonto.SAIDA_ALMOCO in esperados and RegistroPonto.VOLTA_ALMOCO in esperados:
+            saida += referencia(RegistroPonto.VOLTA_ALMOCO) - referencia(RegistroPonto.SAIDA_ALMOCO)
+        esperados[RegistroPonto.SAIDA] = saida
+    return esperados
+
+
 def _minutos(quantidade):
     return f'{quantidade} minuto' if quantidade == 1 else f'{quantidade} minutos'
 
@@ -909,6 +942,8 @@ def _etapa_do_lembrete(previsto, agora):
 def lembretes_ponto(usuario, agora=None):
     """Avisos que valem agora para a pessoa, no máximo um por batida.
 
+    O momento de cada batida vem de horarios_dos_lembretes: a jornada, ajustada pelas batidas já feitas.
+
     O registro segue a ordem das batidas, então só a próxima pendente tem lembretes (antes, na hora e de
     atraso). As seguintes não têm: o botão gravaria a pendente no lugar delas. Quando chega a hora da batida
     seguinte e a pendente não foi feita, sai um único alerta para pedir o ajuste de ponto, depois de acabarem
@@ -922,20 +957,19 @@ def lembretes_ponto(usuario, agora=None):
     agora = timezone.localtime(agora or timezone.now())
     hoje = agora.date()
     registros = RegistroPonto.objects.filter(funcionario=usuario, data_hora__date=hoje, ativo=True)
-    feitas = set(registros.values_list('tipo', flat=True))
-    previstos = horarios_previstos(usuario, hoje)
-    pendentes = [tipo for tipo in previstos if tipo not in feitas]
+    batidas = dict(registros.order_by('data_hora').values_list('tipo', 'data_hora'))
+    configuracao = configuracao_jornada(usuario, hoje)
+    previstos = horarios_previstos(usuario, hoje, configuracao)
+    pendentes = [tipo for tipo in previstos if tipo not in batidas]
     if not pendentes:
         return []
-
-    def instante(tipo):
-        return timezone.make_aware(datetime.combine(hoje, previstos[tipo]), agora.tzinfo)
+    esperados = horarios_dos_lembretes(previstos, batidas, configuracao['carga'], hoje)
 
     proxima, seguinte = pendentes[0], next(iter(pendentes[1:]), None)
-    etapa = _etapa_do_lembrete(instante(proxima), agora)
+    etapa = _etapa_do_lembrete(esperados[proxima], agora)
     if etapa is not None:
         batida = ROTULOS_CURTOS[proxima]
-        segundos = (agora - instante(proxima)).total_seconds()
+        segundos = (agora - esperados[proxima]).total_seconds()
         if etapa < 0:
             titulo = LEMBRETE_TITULO_ANTES.format(batida=batida, minutos=_minutos(ceil(-segundos / 60)))
         elif etapa == 0:
@@ -946,10 +980,10 @@ def lembretes_ponto(usuario, agora=None):
             'id': f'{hoje.isoformat()}|{proxima}|{etapa}',
             'tag': f'lembrete-ponto-{hoje.isoformat()}-{proxima}',
             'titulo': titulo,
-            'corpo': LEMBRETE_CORPO.format(hora=previstos[proxima].strftime('%H:%M')),
+            'corpo': LEMBRETE_CORPO.format(hora=timezone.localtime(esperados[proxima]).strftime('%H:%M')),
             'acao': 'registrar',
         }]
-    if seguinte and _etapa_do_lembrete(instante(seguinte), agora) is not None:
+    if seguinte and _etapa_do_lembrete(esperados[seguinte], agora) is not None:
         return [{
             'id': f'{hoje.isoformat()}|sem_{proxima}',
             'tag': f'lembrete-ponto-{hoje.isoformat()}-sem_{proxima}',

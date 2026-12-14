@@ -105,7 +105,10 @@ Pranchas na página **Lembretes de ponto** do Figcraft (prévias em `design/prev
 - **Só a próxima pendente avisa** (decisão do usuário em 25/11, para todas as batidas): sem uma batida, as
   seguintes não têm lembrete; na hora da seguinte sai um único alerta "<batida> não registrada hoje"
   (`acao: ajuste`, abre Solicitar ajuste de ponto), depois dos avisos de atraso da que faltou.
-- **Testes:** `FuncoesTests` (6) e `LembretesPontoTests` (12).
+- **Horários pelas batidas reais** (decisão do usuário em 14/12/2026): `horarios_dos_lembretes` ajusta a
+  jornada pelas batidas do dia; entrada e saída para o almoço continuam no horário da jornada
+  ([regra](USO.md#como-os-lembretes-funcionam)).
+- **Testes:** `FuncoesTests` (6) e `LembretesPontoTests` (16).
 - **Ainda a fazer:** teste do usuário no navegador. Web Push (aviso com o sistema fechado e no
   celular) fica para depois, se precisar.
 

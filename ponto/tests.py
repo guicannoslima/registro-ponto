@@ -1717,7 +1717,7 @@ class LembretesPontoTests(TestCase):
         self.bater(RegistroPonto.SAIDA_ALMOCO, 12, 44)
         self.assertEqual(self.lembretes(12, 47), [])
         self.bater(RegistroPonto.VOLTA_ALMOCO, 13, 56, ativo=False)
-        self.assertEqual([item['titulo'] for item in self.lembretes(14, 1)], ['Hora da volta almoço'])
+        self.assertEqual([item['titulo'] for item in self.lembretes(13, 59)], ['Hora da volta almoço'])
 
     def test_sem_volta_do_almoco_as_seguintes_nao_avisam(self):
         self.bater(RegistroPonto.ENTRADA, 9, 0)
@@ -1738,6 +1738,49 @@ class LembretesPontoTests(TestCase):
         self.assertEqual([item['titulo'] for item in self.lembretes(16, 26)], ['Saída café atrasada há 11 minutos'])
         self.assertEqual([item['titulo'] for item in self.lembretes(16, 27)], ['Saída café não registrada hoje'])
         self.assertEqual(self.lembretes(17, 55), [])
+
+    def test_volta_do_almoco_conta_da_saida_real(self):
+        self.bater(RegistroPonto.ENTRADA, 9, 0)
+        for saida, volta in (((13, 30), (14, 45)), ((12, 20), (13, 35))):
+            with self.subTest(saida=saida):
+                RegistroPonto.objects.filter(tipo=RegistroPonto.SAIDA_ALMOCO).delete()
+                self.bater(RegistroPonto.SAIDA_ALMOCO, *saida)
+                (lembrete,) = self.lembretes(*volta)
+                self.assertEqual(lembrete['titulo'], 'Hora da volta almoço')
+                self.assertIn(f'Prevista para {volta[0]}:{volta[1]}', lembrete['corpo'])
+                self.assertEqual(self.lembretes(14, 0), [])
+
+    def test_volta_do_almoco_usa_a_duracao_da_jornada_da_pessoa(self):
+        from .models import Jornada
+        from .services import vincular_jornada
+
+        jornada = Jornada.objects.create(nome='Almoço 1h15', semana={'2': ['08:00', '12:00', '13:15', '', '', '17:00']})
+        vincular_jornada(self.pessoa.perfil, jornada, self.dia)
+        self.bater(RegistroPonto.ENTRADA, 8, 0)
+        self.bater(RegistroPonto.SAIDA_ALMOCO, 13, 0)
+        for instante in ((13, 10), (13, 15), (13, 25)):
+            self.assertEqual(self.lembretes(*instante), [])
+        self.assertEqual([item['titulo'] for item in self.lembretes(14, 10)], ['Volta almoço em 5 minutos'])
+        self.assertEqual([item['titulo'] for item in self.lembretes(14, 15)], ['Hora da volta almoço'])
+
+    def test_entrada_atrasada_nao_empurra_o_almoco(self):
+        self.bater(RegistroPonto.ENTRADA, 9, 15)
+        self.assertEqual([item['titulo'] for item in self.lembretes(12, 45)], ['Hora da saída almoço'])
+
+    def test_cafe_e_saida_contam_das_batidas_do_dia(self):
+        self.bater(RegistroPonto.ENTRADA, 9, 30)
+        self.bater(RegistroPonto.SAIDA_ALMOCO, 13, 30)
+        self.bater(RegistroPonto.VOLTA_ALMOCO, 14, 50)
+        self.assertEqual([item['titulo'] for item in self.lembretes(17, 5)], ['Hora da saída café'])
+        self.bater(RegistroPonto.SAIDA_CAFE, 17, 5)
+        self.assertEqual([item['titulo'] for item in self.lembretes(17, 20)], ['Hora da volta café'])
+        # Café de 25 minutos: é remunerado e não adia a saída.
+        self.bater(RegistroPonto.VOLTA_CAFE, 17, 30)
+        self.assertEqual(self.lembretes(18, 0), [])
+        # 09:30 + 7h45 + 1h20 de almoço
+        (lembrete,) = self.lembretes(18, 35)
+        self.assertEqual(lembrete['titulo'], 'Hora da saída')
+        self.assertIn('Prevista para 18:35', lembrete['corpo'])
 
     def test_funcao_desligada_ou_sem_funcao_nao_recebe(self):
         self.funcao.lembretes_ponto = False
