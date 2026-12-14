@@ -132,9 +132,9 @@ def _registros_do_dia(usuario, data):
 
 
 def _linhas_da_equipe(gestor, hoje, agora):
-    """Uma linha por pessoa visível ao gestor: batidas do dia, situação, última batida e horas trabalhadas."""
+    """Uma linha por pessoa visível ao gestor e com função: batidas do dia, situação, última batida e horas."""
     linhas = []
-    equipe_visivel = funcionarios_visiveis(gestor).select_related('perfil__funcao')
+    equipe_visivel = funcionarios_visiveis(gestor).filter(perfil__funcao__isnull=False).select_related('perfil__funcao')
     for usuario in equipe_visivel.order_by('first_name', 'last_name'):
         registros = _registros_do_dia(usuario, hoje)
         configuracao = configuracao_jornada(usuario, hoje)

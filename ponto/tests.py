@@ -158,6 +158,7 @@ class TelasInternasTests(TestCase):
             'diego', password='senha-forte-123', first_name='Diego', last_name='Santos'
         )
         self.funcionario.perfil.gestor = self.gestor.perfil
+        self.funcionario.perfil.funcao = Funcao.objects.create(nome='Função de teste')
         self.funcionario.perfil.save()
         self.hoje = timezone.localdate()
 
@@ -222,6 +223,22 @@ class TelasInternasTests(TestCase):
 
         self.assertContains(resposta, 'Em jornada')
         self.assertContains(resposta, reverse('excluir_ponto', args=[entrada.id]))
+
+    def test_equipe_mostra_somente_quem_tem_funcao(self):
+        admin = User.objects.create_superuser('raiz', password='senha-forte-123', first_name='Sem', last_name='Função')
+        outro = User.objects.create_user('helena', first_name='Helena', last_name='Duarte')
+        outro.perfil.papel = Perfil.PAPEL_ADMIN
+        outro.perfil.funcao = self.funcionario.perfil.funcao
+        outro.perfil.save()
+        self.client.force_login(admin)
+
+        pagina = self.client.get(reverse('equipe'))
+        painel = self.client.get(reverse('painel'), {'aba': 'equipe'})
+
+        # Vale a função, não o papel: administrador com função aparece; sem função, não.
+        esperado = [self.funcionario, outro]
+        self.assertEqual([linha['usuario'] for linha in pagina.context['linhas']], esperado)
+        self.assertEqual([linha['usuario'] for linha in painel.context['equipe_linhas']], esperado)
 
     def test_lancamento_manual_mostra_batidas_ja_registradas_no_dia(self):
         _batida(self.funcionario, RegistroPonto.ENTRADA, _momento(self.hoje, 8, 9))
@@ -1984,6 +2001,8 @@ class FolgasBancoHorasTests(TestCase):
     def test_painel_e_equipe_mostram_folga_do_dia(self):
         from .models import Folga
 
+        self.pessoa.perfil.funcao = Funcao.objects.create(nome='Função de teste')
+        self.pessoa.perfil.save()
         self._folga(timezone.localdate(), Folga.DISPENSA)
         self.client.force_login(self.pessoa)
         painel = self.client.get(reverse('painel'))

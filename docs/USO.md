@@ -78,8 +78,9 @@ Gestores e administradores revisam as solicitações da equipe em **Solicitaçõ
    "Esta batida já foi alterada." e o gestor pode rejeitá-lo.
 2. **Rejeitar** pede o motivo da rejeição.
 
-**Equipe** mostra uma linha por pessoa, com a situação, as 6 batidas do dia e as horas
-trabalhadas; clicar num horário abre a exclusão daquela batida. Gestores também lançam
+**Equipe**, assim como a aba **Sua equipe** do painel, mostra só quem tem função no cadastro,
+qualquer que seja o papel: um administrador sem função não aparece. Cada pessoa ocupa uma
+linha, com a situação, as 6 batidas do dia e as horas trabalhadas; clicar num horário abre a exclusão daquela batida. Gestores também lançam
 batidas manualmente, sempre com motivo; ao escolher a pessoa e a data, o lançamento mostra
 as batidas que ela já tem no dia.
 A exclusão marca o registro como inativo (soft delete) e não o remove do banco.
